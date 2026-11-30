@@ -25,6 +25,7 @@ export class Kb {
   //Goal of records is to split the entire corpus into chunks
   private records: KbRecord[] = [];
   private loaded = false;
+  //private logQueue: Promise<void> = Promise.resolve(); Andrew Change
 
   //Load in the markdown file
   async load(): Promise<void> {
@@ -53,6 +54,57 @@ export class Kb {
   getRecords(): readonly KbRecord[] {
     return this.records;
   }
+
+/*
+Andrew Change
+writelog(message: string): Promise<void> {
+  const now = new Date();
+
+  const write = this.logQueue.then(() =>
+    this.appendLog(message, now)
+  );
+
+  this.logQueue = write.catch(() => {});
+
+  return write;
+}
+
+private async appendLog(message: string, now: Date): Promise<void> {
+  const time = now.toLocaleTimeString('en-GB');
+
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+
+  const filename = `${year}-${month}-${day}.log`;
+  const logMessage = `${time}.${message}\n`;
+
+  const root = await navigator.storage.getDirectory();
+
+  const logDir = await root.getDirectoryHandle('logs', {
+    create: true
+  });
+
+  const fileHandle = await logDir.getFileHandle(filename, {
+    create: true
+  });
+
+  const file = await fileHandle.getFile();
+
+  const writable = await fileHandle.createWritable({
+    keepExistingData: true
+  });
+
+  try {
+    await writable.seek(file.size);
+    await writable.write(logMessage);
+    await writable.close();
+  } catch (error) {
+    await writable.abort().catch(() => {});
+    throw error;
+  }
+}
+*/
 
   private parseMarkdown(md: string): KbRecord[] {
     //split md into blocks -- each block starts at '## KB-' until next '## ' or eof 

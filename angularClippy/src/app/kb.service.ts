@@ -74,6 +74,31 @@ Andrew Chnage
   }
 */
 
+// added this so that we can write to disk with the node.js backend chatgpt just cooked up - SPM
+
+  // Send a log message to the Node.js backend
+  async writelog(message: string): Promise<void> {
+
+    const res = await fetch('http://localhost:3000/api/files', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        filename: 'kb-log.txt',
+        content: message + '\n'
+      })
+    });
+
+    if (!res.ok) {
+      throw new Error(
+        `Log request failed: ${res.status} ${res.statusText}`
+      );
+    }
+  }
+
+
+
   private parseMarkdown(md: string): KbRecord[] {
     //split md into blocks -- each block starts at '## KB-' until next '## ' or eof 
     const blocks = md.split(/^## /m).slice(1);

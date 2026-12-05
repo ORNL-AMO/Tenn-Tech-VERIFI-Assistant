@@ -44,18 +44,6 @@ To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use th
 ng test
 ```
 
-## Reviewed corpus answers
-
-The app serves the reviewed corpus at `knowledge-base/starter-corpus.md`.
-It ranks records by their titles, example intents, and keywords, then passes
-up to three records to the local WebLLM model. Answers display the supporting
-record IDs. Missing evidence, destructive actions, and undocumented savings
-formulas have explicit responses.
-
-Run `npm run test:corpus` with Node 24 to check retrieval against the golden
-questions, citation handling, and required warnings without a GPU or a model
-download. Use `npm test -- --watch=false` for the Angular integration tests.
-
 ## Running end-to-end tests
 
 For end-to-end (e2e) testing, run:

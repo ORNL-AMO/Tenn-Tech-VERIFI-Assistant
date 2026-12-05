@@ -2,7 +2,8 @@ import { Component, inject, signal } from '@angular/core';
 import type { ChatCompletionMessageParam, MLCEngine } from '@mlc-ai/web-llm';
 import { MatIconModule } from '@angular/material/icon';
 
-import { corpusInstructions, directCorpusAnswer, INSUFFICIENT_EVIDENCE, validateCorpusReply } from './grounded-answer';
+import { corpusInstructions, directCorpusAnswer, formatReviewedExcerpt, INSUFFICIENT_EVIDENCE, validateCorpusReply } from './grounded-answer';
+import { findFallbackRecord } from './kb-retrieval';
 import { Kb } from './kb.service';
 
 interface ChatMessage {
@@ -21,7 +22,7 @@ export class App {
   readonly isLoading = signal(true);
   readonly loadingMessage = signal('Loading the local model…');
   readonly messages = signal<ChatMessage[]>([
-    { role: 'assistant', content: 'Hello! Ask me about VERIFI. I answer using the reviewed starter corpus.' },
+    { role: 'assistant', content: 'Hello! Ask me about VERIFI.' },
   ]);
 
   private engine?: MLCEngine;
@@ -55,7 +56,11 @@ export class App {
     const history = this.messages().slice(1).slice(-4);
     this.userMessage.set('');
     this.isLoading.set(true);
-    this.messages.update(messages => [...messages, { role: 'user', content: prompt }]);
+    this.messages.update(messages => [
+      ...messages,
+      { role: 'user', content: prompt },
+      { role: 'assistant', content: '' },
+    ]);
 
     let reply: string;
     try {
@@ -64,7 +69,7 @@ export class App {
       reply = 'I couldn’t generate an answer. Please try again.';
     }
 
-    this.messages.update(messages => [...messages, { role: 'assistant', content: reply }]);
+    this.messages.update(messages => [...messages.slice(0, -1), { role: 'assistant', content: reply }]);
     this.isLoading.set(false);
   }
 
@@ -95,8 +100,14 @@ export class App {
       max_tokens: 450,
     });
     const choice = completion.choices[0];
-    return choice?.finish_reason === 'stop'
+    const validated = choice?.finish_reason === 'stop'
       ? validateCorpusReply(choice.message.content ?? '', records)
       : INSUFFICIENT_EVIDENCE;
+    if (validated !== INSUFFICIENT_EVIDENCE) {
+      return validated;
+    }
+
+    const fallbackRecord = findFallbackRecord(prompt, records);
+    return fallbackRecord ? formatReviewedExcerpt(fallbackRecord) : INSUFFICIENT_EVIDENCE;
   }
 }

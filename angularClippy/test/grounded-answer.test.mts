@@ -8,7 +8,7 @@ import {
   INSUFFICIENT_EVIDENCE,
   validateCorpusReply,
 } from '../src/app/grounded-answer.ts';
-import { findRelevantRecords, parseCorpus } from '../src/app/kb-retrieval.ts';
+import { findFallbackRecord, findRelevantRecords, parseCorpus } from '../src/app/kb-retrieval.ts';
 
 const markdown = readFileSync(new URL('../src/knowledge-base/starter-corpus.md', import.meta.url), 'utf8');
 const records = parseCorpus(markdown);
@@ -57,6 +57,52 @@ for (const [index, expected] of goldenRecords.entries()) {
 
 test('an unrelated request does not retrieve a record', () => {
   assert.deepEqual(findRelevantRecords('What is the capital of Peru?', records), []);
+});
+
+test('matches overview intents even when the prompt has no corpus keywords', () => {
+  for (const prompt of [
+    'What is VERIFI?',
+    'What can this tool help me do?',
+    'WHAT DOES VERIFI DO?!',
+    'What’s VERIFI?',
+    'What is the purpose of VERIFI?',
+    'Give me an overview of VERIFI.',
+  ]) {
+    const matches = findRelevantRecords(prompt, records);
+    assert.deepEqual(matches.map(record => record.id), ['KB-SETUP-01'], prompt);
+    assert.equal(findFallbackRecord(prompt, matches)?.id, 'KB-SETUP-01', prompt);
+  }
+});
+
+test('keeps a more specific question on the import topic', () => {
+  for (const prompt of ['How do I upload data?', 'What can VERIFI do with an Excel template?']) {
+    const matches = findRelevantRecords(prompt, records);
+    assert.equal(matches[0]?.id, 'KB-SETUP-06', prompt);
+    assert.notEqual(findFallbackRecord(prompt, matches)?.id, 'KB-SETUP-01', prompt);
+  }
+});
+
+test('finds reviewed fallback guidance for the first startup and multi-facility import questions', () => {
+  const startup = goldenPrompts[0];
+  const startupRecord = findFallbackRecord(startup, findRelevantRecords(startup, records));
+  assert.equal(startupRecord?.id, 'KB-SETUP-02');
+  assert.match(startupRecord.answer, /Create a new account[\s\S]*Load an existing VERIFI backup[\s\S]*Load sample data/);
+
+  for (const prompt of [
+    goldenPrompts[1],
+    'How should I enter utility and production data for multiple facilities?',
+  ]) {
+    const importRecord = findFallbackRecord(prompt, findRelevantRecords(prompt, records));
+    assert.equal(importRecord?.id, 'KB-SETUP-06');
+    assert.match(importRecord.answer, /Excel template[\s\S]*Upload Data/);
+  }
+});
+
+test('does not show an import excerpt for an unrelated question with overlapping terms', () => {
+  const prompt = 'Can VERIFI automatically pay bills for several facilities with utility and production data?';
+  const matches = findRelevantRecords(prompt, records);
+  assert.ok(matches.some(record => record.id === 'KB-SETUP-06'));
+  assert.equal(findFallbackRecord(prompt, matches), undefined);
 });
 
 test('uses only retrieved evidence in the model prompt and output citations', () => {

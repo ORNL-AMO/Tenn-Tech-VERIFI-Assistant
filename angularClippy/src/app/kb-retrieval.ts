@@ -70,9 +70,21 @@ const stopWords = new Set(
   'a an and are as at be by can could do does for from has have how i in is it me my of on or should that the their this to use us verifi was what when where which why will with would you your'.split(' '),
 );
 const broadTerms = new Set('account analysis backup company data facility group meter report utility unit'.split(' '));
+const overviewAliases = [
+  'What does VERIFI do?',
+  'What can VERIFI do?',
+  "What's VERIFI?",
+  'What is VERIFI used for?',
+  'What is the purpose of VERIFI?',
+  'Give me an overview of VERIFI.',
+  'How can VERIFI help me?',
+];
 // Common wording for topics whose reviewed titles and intents use different terms.
 const searchAliases = new Map([
-  ['KB-SETUP-06', ['several facilities', 'multiple facilities', 'years of utility data', 'historical data', 'enter data']],
+  ['KB-SETUP-06', [
+    'several facilities', 'multiple facilities', 'years of utility data',
+    'utility and production data', 'historical data', 'enter data',
+  ]],
   ['KB-NAV-05', ['spike', 'entered twice', 'units are wrong']],
 ]);
 const wordForms = new Map([
@@ -82,6 +94,30 @@ const wordForms = new Map([
   ['enter', 'entry'], ['entered', 'entry'],
   ['exporting', 'export'], ['importing', 'import'],
 ]);
+
+function normalizeIntent(text: string): string {
+  return text.normalize('NFKC').toLowerCase()
+    .replace(/[’']/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+function findIntentMatch(prompt: string, records: readonly KbRecord[]): KbRecord | undefined {
+  const question = normalizeIntent(prompt);
+  if (!question) {
+    return undefined;
+  }
+
+  // Keep words such as "what" and "VERIFI" when comparing whole questions.
+  const matches = records.filter(record => {
+    const examples = record.id === 'KB-SETUP-01'
+      ? [...record.intents, ...overviewAliases]
+      : record.intents;
+    return examples.some(example => normalizeIntent(example) === question);
+  });
+
+  return matches.length === 1 ? matches[0] : undefined;
+}
 
 function tokens(text: string): string[] {
   const words = text.toLowerCase().normalize('NFKC').replace(/[’']s\b/g, '').match(/[a-z0-9]+/g) ?? [];
@@ -118,7 +154,7 @@ function relevanceScore(promptTokens: string[], record: KbRecord): number {
   return keywordScore + bestMetadataMatch;
 }
 
-export function findRelevantRecords(prompt: string, records: readonly KbRecord[]): KbRecord[] {
+function rankRecords(prompt: string, records: readonly KbRecord[]): { record: KbRecord; score: number }[] {
   const promptTokens = tokens(prompt);
   const citedIds = new Set(prompt.toUpperCase().match(/\bKB-[A-Z]+-\d+\b/g) ?? []);
   return records
@@ -126,8 +162,43 @@ export function findRelevantRecords(prompt: string, records: readonly KbRecord[]
       record,
       score: citedIds.has(record.id) ? 20 : relevanceScore(promptTokens, record),
     }))
+    .sort((a, b) => b.score - a.score);
+}
+
+export function findRelevantRecords(prompt: string, records: readonly KbRecord[]): KbRecord[] {
+  const intentMatch = findIntentMatch(prompt, records);
+  if (intentMatch) {
+    return [intentMatch];
+  }
+
+  return rankRecords(prompt, records)
     .filter(match => match.score >= 2)
-    .sort((a, b) => b.score - a.score)
     .slice(0, 3)
     .map(match => match.record);
+}
+
+export function findFallbackRecord(prompt: string, records: readonly KbRecord[]): KbRecord | undefined {
+  const intentMatch = findIntentMatch(prompt, records);
+  if (intentMatch) {
+    return intentMatch;
+  }
+
+  const query = ' ' + tokens(prompt).join(' ') + ' ';
+  const ids = new Set(prompt.toUpperCase().match(/\bKB-[A-Z]+-\d+\b/g) ?? []);
+  const explicit = records.filter(record => {
+    return ids.has(record.id) || [record.title, ...record.intents].some(phrase => {
+      const terms = tokens(phrase);
+      return terms.some(word => !broadTerms.has(word)) && query.includes(' ' + terms.join(' ') + ' ');
+    });
+  });
+  if (explicit.length) {
+    return explicit.length === 1 ? explicit[0] : undefined;
+  }
+
+  const [best, runnerUp] = rankRecords(prompt, records);
+  // Require multiple matching signals and a clear lead before showing a record verbatim.
+  if (best && best.score >= 9 && best.score - (runnerUp?.score ?? 0) >= 3) {
+    return best.record;
+  }
+  return undefined;
 }

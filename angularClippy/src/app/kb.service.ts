@@ -25,7 +25,6 @@ export class Kb {
   //Goal of records is to split the entire corpus into chunks
   private records: KbRecord[] = [];
   private loaded = false;
-  //private logQueue: Promise<void> = Promise.resolve(); Andrew Change
 
   //Load in the markdown file
   async load(): Promise<void> {
@@ -56,54 +55,23 @@ export class Kb {
   }
 
 /*
-Andrew Change
-writelog(message: string): Promise<void> {
-  const now = new Date();
+Andrew Chnage
+//Send the log message to the backend
+  async writelog(message: string): Promise<void> {
+    const res = await fetch('http://localhost:3000/api/logs', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ message })
+    });
 
-  const write = this.logQueue.then(() =>
-    this.appendLog(message, now)
-  );
-
-  this.logQueue = write.catch(() => {});
-
-  return write;
-}
-
-private async appendLog(message: string, now: Date): Promise<void> {
-  const time = now.toLocaleTimeString('en-GB');
-
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-
-  const filename = `${year}-${month}-${day}.log`;
-  const logMessage = `${time}.${message}\n`;
-
-  const root = await navigator.storage.getDirectory();
-
-  const logDir = await root.getDirectoryHandle('logs', {
-    create: true
-  });
-
-  const fileHandle = await logDir.getFileHandle(filename, {
-    create: true
-  });
-
-  const file = await fileHandle.getFile();
-
-  const writable = await fileHandle.createWritable({
-    keepExistingData: true
-  });
-
-  try {
-    await writable.seek(file.size);
-    await writable.write(logMessage);
-    await writable.close();
-  } catch (error) {
-    await writable.abort().catch(() => {});
-    throw error;
+    if (!res.ok) {
+      throw new Error(
+        `Log request failed: ${res.status} ${res.statusText}`
+      );
+    }
   }
-}
 */
 
   private parseMarkdown(md: string): KbRecord[] {

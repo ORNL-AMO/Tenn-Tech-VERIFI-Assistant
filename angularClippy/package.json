@@ -6,7 +6,8 @@
     "start": "ng serve",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
-    "test": "ng test"
+    "test": "ng test",
+    "test:corpus": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test test/grounded-answer.test.mts"
   },
   "private": true,
   "packageManager": "npm@11.9.0",
@@ -19,6 +20,7 @@
     "@angular/material": "^21.2.14",
     "@angular/platform-browser": "^21.2.0",
     "@angular/router": "^21.2.0",
+    "@mlc-ai/web-llm": "0.2.86",
     "ngx-markdown": "^21.1.0",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"

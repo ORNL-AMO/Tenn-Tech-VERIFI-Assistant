@@ -17,10 +17,13 @@
           <!-- Text Bubbles  -->
           <div class="bubble">
             <span class="role">{{ msg.role }}</span>
-            <span>{{ msg.content }}</span>
+            <span class="message-content">{{ msg.content }}</span>
           </div>
         </div>
       </div>
+    }
+    @if (isLoading() && messages().at(-1)?.role === 'user') {
+      <p role="status">Checking the reviewed VERIFI corpus and preparing an answer…</p>
     }
   </div>
 

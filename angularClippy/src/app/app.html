@@ -17,7 +17,11 @@
           <!-- Text Bubbles  -->
           <div class="bubble">
             <span class="role">{{ msg.role }}</span>
-            <span>{{ msg.content }}</span>
+            @if (msg.role === 'assistant' && !msg.content) {
+              <span class="message-content pending" role="status">Preparing an answer…</span>
+            } @else {
+              <span class="message-content">{{ msg.content }}</span>
+            }
           </div>
         </div>
       </div>

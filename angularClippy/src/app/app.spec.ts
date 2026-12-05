@@ -4,11 +4,17 @@ import { vi } from 'vitest';
 
 import markdown from '../knowledge-base/starter-corpus.md' with { loader: 'text' };
 import { App } from './app';
-import { INSUFFICIENT_EVIDENCE } from './grounded-answer';
-import { parseCorpus, type KbRecord } from './kb-retrieval';
-import { Kb } from './kb.service';
+import { INSUFFICIENT_EVIDENCE, Kb, type KbRecord } from './kb.service';
 
 vi.mock('@mlc-ai/web-llm', () => ({ CreateMLCEngine: vi.fn() }));
+
+// Split the mock reply into parts like WebLLM does, then send the final finish reason.
+async function* replyChunks(content: string, finishReason = 'stop') {
+  const split = Math.floor(content.length / 2);
+  yield { choices: [{ delta: { content: content.slice(0, split) }, finish_reason: null }] };
+  yield { choices: [{ delta: { content: content.slice(split) }, finish_reason: null }] };
+  yield { choices: [{ delta: {}, finish_reason: finishReason }] };
+}
 
 const record: KbRecord = {
   id: 'KB-DATA-03',
@@ -38,19 +44,16 @@ describe('App corpus answers', () => {
       imports: [App],
       providers: [{
         provide: Kb,
-        useValue: { load: async () => [record], findRecords },
+        useValue: Object.assign(new Kb(), { load: async () => {}, findRecords }),
       }],
     }).compileComponents();
   });
 
   it('sends the retrieved source to WebLLM and displays the answer with its citation', async () => {
     findRecords.mockResolvedValue([record]);
-    createCompletion.mockResolvedValue({
-      choices: [{
-        message: { content: 'It allocates irregular readings to calendar months [KB-DATA-03].' },
-        finish_reason: 'stop',
-      }],
-    });
+    createCompletion.mockResolvedValue(
+      replyChunks('It allocates irregular readings to calendar months [KB-DATA-03].'),
+    );
 
     const fixture = TestBed.createComponent(App);
     await vi.waitFor(() => expect(fixture.componentInstance.isLoading()).toBe(false));
@@ -59,6 +62,7 @@ describe('App corpus answers', () => {
     fixture.detectChanges();
 
     expect(createCompletion).toHaveBeenCalledWith(expect.objectContaining({
+      stream: true,
       messages: [
         { role: 'system', content: expect.stringContaining(record.answer) },
         { role: 'user', content: 'What is calendarization?' },
@@ -80,9 +84,7 @@ describe('App corpus answers', () => {
 
   it('shows the reviewed guidance when the model declines to answer the calendarization question', async () => {
     findRecords.mockResolvedValue([record]);
-    createCompletion.mockResolvedValue({
-      choices: [{ message: { content: 'INSUFFICIENT_EVIDENCE' }, finish_reason: 'stop' }],
-    });
+    createCompletion.mockResolvedValue(replyChunks('INSUFFICIENT_EVIDENCE'));
 
     const fixture = TestBed.createComponent(App);
     await vi.waitFor(() => expect(fixture.componentInstance.isLoading()).toBe(false));
@@ -123,9 +125,7 @@ describe('App corpus answers', () => {
     },
   ])('shows reviewed setup guidance for $source.id when generation cannot answer', async ({ prompt, source, finishReason }) => {
     findRecords.mockResolvedValue([source]);
-    createCompletion.mockResolvedValue({
-      choices: [{ message: { content: 'INSUFFICIENT_EVIDENCE' }, finish_reason: finishReason }],
-    });
+    createCompletion.mockResolvedValue(replyChunks('INSUFFICIENT_EVIDENCE', finishReason));
 
     const fixture = TestBed.createComponent(App);
     await vi.waitFor(() => expect(fixture.componentInstance.isLoading()).toBe(false));
@@ -138,17 +138,16 @@ describe('App corpus answers', () => {
   });
 
   it('answers every reviewed corpus intent with its source when the model declines', async () => {
-    const corpus = parseCorpus(markdown);
-    expect(corpus.length).toBeGreaterThan(0);
-
     // Exercise the real corpus service while keeping the app test independent of the browser model.
-    TestBed.overrideProvider(Kb, { useValue: new Kb() });
+    const kb = new Kb();
+    TestBed.overrideProvider(Kb, { useValue: kb });
     vi.stubGlobal('fetch', vi.fn(async () => new Response(markdown)));
-    createCompletion.mockResolvedValue({
-      choices: [{ message: { content: 'INSUFFICIENT_EVIDENCE' }, finish_reason: 'stop' }],
-    });
+    createCompletion.mockResolvedValue(replyChunks('INSUFFICIENT_EVIDENCE'));
 
     try {
+      await kb.load();
+      const corpus = kb.getRecords();
+      expect(corpus).toHaveLength(24);
       const fixture = TestBed.createComponent(App);
       const app = fixture.componentInstance;
       await vi.waitFor(() => expect(app.isLoading()).toBe(false));

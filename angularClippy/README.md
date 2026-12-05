@@ -47,14 +47,20 @@ ng test
 ## Reviewed corpus answers
 
 The app serves the reviewed corpus at `knowledge-base/starter-corpus.md`.
-It ranks records by their titles, example intents, and keywords, then passes
-up to three records to the local WebLLM model. Answers display the supporting
-record IDs. Missing evidence, destructive actions, and undocumented savings
-formulas have explicit responses.
+Here’s how a chat turn uses those records:
 
-Run `npm run test:corpus` with Node 24 to check retrieval against the golden
-questions, citation handling, and required warnings without a GPU or a model
-download. Use `npm test -- --watch=false` for the Angular integration tests.
+1. In `app.ts`, `sendMessage()` gathers recent messages and adds an assistant placeholder.
+2. In `kb.service.ts`, `load()` parses the Markdown. The service can give a fixed warning for
+   certain requests. For other questions, `findRecords()` matches example intents, titles, or keywords.
+3. Back in `app.ts`, `answerFromCorpus()` asks for clarification if there are no matching records.
+   Otherwise, `getWebLlmResponse()` puts those records in WebLLM's system message and collects
+   the reply in chunks.
+4. The service checks the citations against the retrieved records. If the model cannot give a
+   cited answer, the app shows the reviewed text for a clear match or asks for clarification.
+
+Run `npm run test:corpus` to check parsing, retrieval against the golden questions, citations,
+and warnings. Run `npm test -- --watch=false` to also check that the app displays the expected
+answers for the corpus intents. These tests use a mock model and need no GPU or model download.
 
 ## Running end-to-end tests
 

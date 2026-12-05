@@ -7,7 +7,7 @@
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
-    "test:corpus": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test test/grounded-answer.test.mts"
+    "test:corpus": "ng test --watch=false --include=src/app/kb.service.spec.ts"
   },
   "private": true,
   "packageManager": "npm@11.9.0",

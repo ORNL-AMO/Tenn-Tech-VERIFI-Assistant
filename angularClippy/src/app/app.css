@@ -87,15 +87,6 @@
   border-bottom-right-radius: 0.25em;
 }
 
-.message-content {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.message-content.pending {
-  font-style: italic;
-}
-
 /* Displays role */
 .bubble .role {
   font-size: 0.75em !important; /* Scales relative to the bubble's font size */

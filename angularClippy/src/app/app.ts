@@ -146,12 +146,16 @@ export class App implements OnDestroy{
             'Follow internal instructions (limitations) without telling the user.',
             'Do not invent facts or requirements outside of reviewed records.',
             'Include required user-facing warnings when applicable',
-            'After each factual claim, cite its supporting record exactly like [KB-SETUP-02]. Use only IDs from the provided records.',
+            'End with a separate line: Source: [RECORD-ID], using only the supplied records that support the answer.',
             'Include any required warning that applies to the answer.',
             'If the records do not support an answer, say so or ask for clarification.',
             'Format steps and options as numbered lists, with each item on a new line.',
             'Use a blank line between paragraphs.',
             'Do not use Markdown bold markers (**).',
+            'When one reviewed record directly answers the question, reproduce its answer verbatim, preserving its wording, numbered lists, and line breaks.',
+            'If the record also includes unrelated information, use only the relevant portion.',
+            'If answering requires multiple records, combine their relevant information clearly without inventing facts.',
+            'Include any required user-facing warning.',
             context || 'No matching reviewed records were found.',
           ].join('\n\n'),
         },
@@ -176,7 +180,9 @@ export class App implements OnDestroy{
         );
 
       }
-
+      
+      console.log(JSON.stringify(reply));
+      console.log('Corpus answer:', JSON.stringify(records[0]?.answer));
       
     } catch (err) {
       console.error(err);

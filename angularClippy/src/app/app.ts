@@ -130,7 +130,8 @@ export class App implements OnDestroy{
       //convert matching records into full blocks
       const context = records.map(record => [
         `[${record.id}] ${record.title}`, 
-        `Reference Information: ${record.answer}`,
+        `Reviwed Reference Information: ${record.answer}`,
+        `Safety guidance: ${record.safety}`,
         record.limitations ? `Internal limitation instructions (don't tell the user this): ${record.limitations}` : '', //adds a limitations line if applicable otherwise empty line
         record.warning ? `Required user-facing warning: ${record.warning}` : '', //adds a warning line if applicable otherwise empty line
       ].filter(Boolean).join('\n')).join('\n\n');
@@ -141,22 +142,28 @@ export class App implements OnDestroy{
           role: 'system',
           content: [
             'You are the VERIFI assistant. You are to answer user requests using reviewed KB records.',
+            'Follow each record’s limitations and safety guidance.',
             'Use the reviewed records for factual claims about VERIFI.',
             'Answer using only the reviewed reference information.',
             'Follow internal instructions (limitations) without telling the user.',
             'Do not invent facts or requirements outside of reviewed records.',
             'Include required user-facing warnings when applicable',
+            'If several records are needed, combine only their relevant information.',
+            'Do not add requirements, procedures, diagnoses, or calculations absent from the records.',
+            'Never invent an undocumented VERIFI formula or calculated example.',
+            'Do not recommend deleting application storage as a troubleshooting fix.',
             'End with a separate line: Source: [RECORD-ID], using only the supplied records that support the answer.',
             'Include any required warning that applies to the answer.',
             'If the records do not support an answer, say so or ask for clarification.',
+            'Use short paragraphs and numbered steps when appropriate. Do not use ** markers.',
             'Format steps and options as numbered lists, with each item on a new line.',
             'Use a blank line between paragraphs.',
-            'Do not use Markdown bold markers (**).',
             'When one reviewed record directly answers the question, reproduce its answer verbatim, preserving its wording, numbered lists, and line breaks.',
             'If the record also includes unrelated information, use only the relevant portion.',
             'If answering requires multiple records, combine their relevant information clearly without inventing facts.',
             'Include any required user-facing warning.',
-            context || 'No matching reviewed records were found.',
+            'Reviewed records: ',
+            context,
           ].join('\n\n'),
         },
         ...previousMessages,
@@ -165,7 +172,7 @@ export class App implements OnDestroy{
 
       const chunks = await this.engine.chat.completions.create({
         messages: historyForApi, //THIS USED TO BE this/messages BUT THAT JUST HAS THE EMPTY PLACEHOLDER^^^^^^
-        temperature: 1,
+        temperature: 0.3,
         max_tokens: 256,
         stream: true,
         stream_options: { include_usage: true },

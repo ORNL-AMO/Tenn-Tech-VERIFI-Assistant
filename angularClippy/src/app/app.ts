@@ -10,7 +10,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 
 //Dev Team's imports 
-import { Kb } from './kb.service'; 
+import { Kb, KbRecord } from './kb.service'; 
 
 //UPDATE (10/15/2026): Ok, so some analysis from Liebel's work has been done and we can use signal instead. ChangeDetectorRef was the older solution 
 //signal instead is like built-in tracking where you would use to have to tell ChangeDetector to manually go find it 
@@ -44,17 +44,7 @@ export class App {
   private kb = inject(Kb);
 
   constructor(){
-    this.initEngine();
-
-    /*
-      THE NEXT 3 LINES ARE MOSTLY FOR DEBUGGING, DELETE AFTER SUCCESSFUL INTEGRATION
-    */
-      //load the knowledge base
-      this.kb.load().then(() => {
-      const records = this.kb.getRecords();
-      
-      console.log(`Successfully parsed ${records.length} records!`);
-    });
+    void this.initEngine()
   }
 
   //initEngine() function: Initializes engine and unlocks UI
@@ -89,22 +79,11 @@ export class App {
     this.userMessage.set('');
     this.isLoading.set(true);
 
-    //it took me 30 minutes to realize that the later chunks chat completion was actually eating the ai placeholder message and NOT the latest user message
-    /*
-      historyForApi holds convo history, webllm will not understand previous context without it!
-      the type is set as ChatCompletionMessageParam[] as that is what is expected in messages portion of .chat.completions.create
-      this is just an array holding {role: content: }s, including all previous messages.
-
-      TO DEV WORKING ON KB INTEGRATION: I would maybe get KB records before this line and then establish it as a {role: system, content: }?
-      **From what it looks like to me, system role would be where you'd set up prior knowledge/rules.
-    */
-    const historyForApi: ChatCompletionMessageParam[] = [
-      ...this.messages(), 
-      { role: 'user', content: prompt }
-    ]; 
-
     //the LM is streaming its response so if its saying something like "Hello there!" its actually -> "Hello" -> "there" -> "!" and just keeps going 
     const botMessageIndex = this.messages().length + 1;
+
+    //everything below the first greeting message
+    const previousMessages = this.messages().slice(1);
 
     //append both user and assistant responses to messages array 
     this.messages.update(m => [
@@ -114,6 +93,36 @@ export class App {
     ])
 
     try {
+      //find best matches for user prompt
+      const records = (await this.findRecords(prompt))
+        .filter(record => record.answer.trim())
+      
+      console.log('Retrieved KB IDs:', records.map(record => record.id));
+      
+      //convert matching records into full blocks
+      const context = records.map(record => [
+        `[${record.id}] ${record.title}`, 
+        record.answer, 
+        record.limitations ? `Limitations: ${record.limitations}` : '', //adds a limitations line if applicable otherwise empty line
+        record.warning ? `Required warning: ${record.warning}` : '', //adds a warning line if applicable otherwise empty line
+      ].filter(Boolean).join('\n')).join('\n\n');
+
+      //slotted historyForApi back but this time with system adding in context from kb record matching
+      const historyForApi: ChatCompletionMessageParam[] = [
+        {
+          role: 'system',
+          content: [
+            'Use the reviewed records for factual claims about VERIFI.',
+            'Cite the record ID next to each claim it supports.',
+            'Include any required warning that applies to the answer.',
+            'If the records do not support an answer, say so or ask for clarification.',
+            context || 'No matching reviewed records were found.',
+          ].join('\n\n'),
+        },
+        ...previousMessages,
+        { role: 'user', content: prompt },
+      ];
+
       const chunks = await this.engine.chat.completions.create({
         messages: historyForApi, //THIS USED TO BE this/messages BUT THAT JUST HAS THE EMPTY PLACEHOLDER^^^^^^
         temperature: 1,
@@ -123,27 +132,17 @@ export class App {
 
       let reply = "";
 
-      /*
-        WebLLM generates in chunks as stated above for botMessageIndex, so I decided to make a for/await loop
-        that iterates through each chunk and stick it into the reply variable for a full response.
-      */
       for await (const chunk of chunks) {
-        //as the for loop iterates through each chunk, reply is appending each part of the chunk into the reply.
-        //chunk.choices[0]? = First choice from WebLLM (WebLLM responses are in a choices[] array)
-        //delta?.content = the specific text generated in a singular chunk  
-        //the ? were added in case it runs into chunks with undefined properties that .content cant read (ret undefined instead of TypeError).
         reply += chunk.choices[0]?.delta?.content || "";
-
-        //specifically places the reply into the most recent index (which should always be on assistant's turn)
         this.messages.update(m =>
           m.map((msg, i) => i === botMessageIndex ? { ...msg, content: reply } : msg)
         );
 
       }
+
+      
     } catch (err) {
       console.error(err);
-
-      //I havent actually tested the error message yet but assistant should reply "Error generating response" as latest message if it had an error generating response
       this.messages.update(m =>
         m.map((msg, i) =>
           i === botMessageIndex ? { ...msg, content: 'Error generating response.' } : msg
@@ -155,4 +154,51 @@ export class App {
 
   }
 
+  //load KB and use user's prompt to match relevant records (currently only with keywords in mind)
+  //TO IMPLEMENT: numerical scoring system instead of just straight matching, add in intents
+  //reminder to everyone who hasnt webdev'd that async/awaits that are expecting a return will be a Promise type
+  async findRecords (prompt: string): Promise<KbRecord[]> {
+    await this.kb.load();
+    const records = this.kb.getRecords();
+    const lookup = prompt.toLowerCase();
+
+    //fixed matchedRecords into an a more specific {record + score} array
+    const matches: {record: KbRecord; score: number}[] = []
+     
+    for (const record of records){
+
+      let score = 0;
+
+      //iterate through each keyword in the records to see if match
+      for (const keyword of record.keywords){
+        const matchKey = keyword.toLowerCase();
+
+        //if keyword is found in a specific record, that record gets +1 score per keyword 
+        if (lookup.includes(matchKey)){
+          score += 1;
+        }
+      }
+
+      //iterate through each intent in the records to see if match
+      for (const intent of record.intents){
+
+        //if intent is found in a specific record, that record gets a +3 score (as i think intent should weigh more than kw)
+        if (lookup == intent.toLowerCase().trim()){
+          score += 3;
+          break;
+        }
+      }
+
+      //push any records that have either matching kw and or intents into matches along with score
+      if (score > 0){
+        matches.push({record, score})
+      }
+    }
+
+    return matches
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 3)
+      .map(match => match.record);
+
+  }
 }

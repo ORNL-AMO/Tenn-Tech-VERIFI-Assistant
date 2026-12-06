@@ -56,7 +56,7 @@ export class Kb {
 
   private parseMarkdown(md: string): KbRecord[] {
     //split md into blocks -- each block starts at '## KB-' until next '## ' or eof 
-    const blocks = md.split(/^## /m).slice(1);
+    const blocks = md.replace(/\r\n/g, '\n').split(/^## /m).slice(1); //i HATE windows 
 
     const records: KbRecord[] = [];
     let category = '';
@@ -116,7 +116,7 @@ export class Kb {
           subs["customer-reviewed answer"] = "blah blah blah blah blah blah"
       */
       const subs: Record<string, string> = {};
-      for (const m of block.matchAll(/^### (.+)\n([\s\S]*?)(?=\n### |$)/gm)) {
+      for (const m of block.matchAll(/^### (.+)\n([\s\S]*?)(?=\n### |(?![\s\S]))/gm)) {
         subs[m[1].trim().toLowerCase()] = m[2].trim();
       }
 

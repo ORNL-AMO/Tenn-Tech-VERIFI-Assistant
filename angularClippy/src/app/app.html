@@ -17,7 +17,19 @@
           <!-- Text Bubbles  -->
           <div class="bubble">
             <span class="role">{{ msg.role }}</span>
-            <span>{{ msg.content }}</span>
+            <!-- Only assistant text is rendered as Markdown. Source IDs have their own footer. -->
+            @if (msg.role === 'assistant') {
+              @if (msg.content) {
+                <markdown class="answer-markdown" [data]="msg.content"></markdown>
+              } @else {
+                <span role="status">Preparing an answer…</span>
+              }
+              @if (msg.sourceIds; as ids) {
+                <small class="answer-sources">{{ ids.length === 1 ? 'Source:' : 'Sources:' }} {{ ids.join(', ') }}</small>
+              }
+            } @else {
+              <span class="user-content">{{ msg.content }}</span>
+            }
           </div>
         </div>
       </div>

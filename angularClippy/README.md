@@ -44,6 +44,19 @@ To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use th
 ng test
 ```
 
+## Reviewed answers and source footers
+
+`findRecords()` compares each question with the starter corpus's example questions and keywords.
+The app sends matching reviewed records to the local WebLLM model. It checks the finished
+reply's record IDs against those matches and displays the IDs in a separate source footer.
+When generation fails or produces unusable citations, the app shows a clearly matching
+reviewed excerpt or asks for clarification. Warnings from cited records are kept in the reply.
+The assistant's Markdown renders as paragraphs, lists, and emphasis.
+
+Run `npm run test:corpus` to check retrieval, source footers, and the fallback for all listed
+intents without loading a GPU model. Score the actual model separately with the
+[golden questions](../evaluation/golden-questions.md).
+
 ## Running end-to-end tests
 
 For end-to-end (e2e) testing, run:

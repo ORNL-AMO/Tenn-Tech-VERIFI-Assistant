@@ -5,11 +5,28 @@ html, body {
   margin: 0;
   padding: 0;
   overflow: hidden; /* prevent double scrollbars if the chat scrolls internally */
-  font-size:1.7em /*found the small message culprit: change this to change overall app font sizes*/
 }
 
 app-root {
   display: block;
   height: 100%;
   width: 100%; /* ensure the root component fills the body */
+}
+
+/* Markdown inserts its elements at runtime, so scope these rules here to the chat. */
+app-root .answer-markdown {
+  display: block;
+  line-height: 1.45;
+}
+
+app-root .answer-markdown > :last-child {
+  margin-bottom: 0;
+}
+
+app-root .answer-markdown :is(ol, ul) {
+  padding-inline-start: 1.5em;
+}
+
+app-root .answer-markdown pre {
+  white-space: pre-wrap;
 }

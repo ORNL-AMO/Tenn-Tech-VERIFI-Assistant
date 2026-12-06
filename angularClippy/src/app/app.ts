@@ -110,6 +110,12 @@ export class App implements OnDestroy{
       //find best matches for user prompt
       const records = (await this.findRecords(prompt))
         .filter(record => record.answer.trim())
+
+      //keep track of the shown record from assistant message
+      this.retrievedRecords.update(references => ({
+        ...references,
+        [botMessageIndex]: records.map(record => record.id),
+      }));
       
       //show console log for debugging
       console.log('Retrieved KB IDs:', records.map(record => record.id));
@@ -133,12 +139,6 @@ export class App implements OnDestroy{
               : msg
           )
         );
-
-        //keep track of the shown record from assistant message
-        this.retrievedRecords.update(references => ({
-          ...references,
-          [botMessageIndex]: records.map(record => record.id),
-        }));
 
         return;
       }
@@ -188,7 +188,7 @@ export class App implements OnDestroy{
 
       const chunks = await this.engine.chat.completions.create({
         messages: historyForApi, //THIS USED TO BE this/messages BUT THAT JUST HAS THE EMPTY PLACEHOLDER^^^^^^
-        temperature: 0.1,
+        temperature: 0,
         max_tokens: 256,
         stream: true,
         stream_options: { include_usage: true },

@@ -100,7 +100,24 @@ export class App {
       const records = (await this.findRecords(prompt))
         .filter(record => record.answer.trim())
       
+      //show console log for debugging
       console.log('Retrieved KB IDs:', records.map(record => record.id));
+
+      //if no records are found dont make stuff up!!!!!
+      if (records.length === 0) {
+        this.messages.update(m =>
+          m.map((msg, i) =>
+            i === botMessageIndex
+              ? {
+                  ...msg,
+                  content: 'I could not find a relevant reviewed record. Could you rephrase your question?'
+                }
+              : msg
+          )
+        );
+
+        return;
+      }
       
       //convert matching records into full blocks
       const context = records.map(record => [
@@ -164,7 +181,7 @@ export class App {
   async findRecords (prompt: string): Promise<KbRecord[]> {
     await this.kb.load();
     const records = this.kb.getRecords();
-    const lookup = prompt.toLowerCase();
+    const lookup = this.fixText(prompt);
 
     //fixed matchedRecords into an a more specific {record + score} array
     const matches: {record: KbRecord; score: number}[] = []
@@ -175,7 +192,7 @@ export class App {
 
       //iterate through each keyword in the records to see if match
       for (const keyword of record.keywords){
-        const matchKey = keyword.toLowerCase();
+        const matchKey = this.fixText(keyword);
 
         //if keyword is found in a specific record, that record gets +1 score per keyword 
         if (lookup.includes(matchKey)){
@@ -187,7 +204,7 @@ export class App {
       for (const intent of record.intents){
 
         //if intent is found in a specific record, that record gets a +3 score (as i think intent should weigh more than kw)
-        if (lookup == intent.toLowerCase().trim()){
+        if (lookup == this.fixText(intent)){
           score += 3;
           break;
         }
@@ -203,6 +220,15 @@ export class App {
       .sort((a, b) => b.score - a.score)
       .slice(0, 3)
       .map(match => match.record);
+  }
 
+  //remove punctuation make everything lowercase normalize whitspace good gracious
+  fixText(text: string): string {
+    return text
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
   }
 }
+

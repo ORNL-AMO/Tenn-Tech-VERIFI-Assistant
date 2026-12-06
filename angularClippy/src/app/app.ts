@@ -54,6 +54,9 @@ export class App {
         initProgressCallback: (progress: InitProgressReport) => {
           this.loadingMessage.set(progress.text); //since we're working with signals, reminder that we need to use .set to change values within the signal because the signal is actually a separate object
         }
+      },
+      {
+        context_window_size: 2048 //reduce memory allocation for context 
       });
 
       // after load, unlock UI by manually changing variables 
@@ -82,8 +85,8 @@ export class App {
     //the LM is streaming its response so if its saying something like "Hello there!" its actually -> "Hello" -> "there" -> "!" and just keeps going 
     const botMessageIndex = this.messages().length + 1;
 
-    //everything below the first greeting message
-    const previousMessages = this.messages().slice(1);
+    //limit to the past 4 messages 
+    const previousMessages = this.messages().slice(1).slice(-4);
 
     //append both user and assistant responses to messages array 
     this.messages.update(m => [
@@ -126,6 +129,7 @@ export class App {
       const chunks = await this.engine.chat.completions.create({
         messages: historyForApi, //THIS USED TO BE this/messages BUT THAT JUST HAS THE EMPTY PLACEHOLDER^^^^^^
         temperature: 1,
+        max_tokens: 256,
         stream: true,
         stream_options: { include_usage: true },
       });

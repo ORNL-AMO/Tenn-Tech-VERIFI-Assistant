@@ -130,9 +130,9 @@ export class App implements OnDestroy{
       //convert matching records into full blocks
       const context = records.map(record => [
         `[${record.id}] ${record.title}`, 
-        record.answer, 
-        record.limitations ? `Limitations: ${record.limitations}` : '', //adds a limitations line if applicable otherwise empty line
-        record.warning ? `Required warning: ${record.warning}` : '', //adds a warning line if applicable otherwise empty line
+        `Reference Information: ${record.answer}`,
+        record.limitations ? `Internal limitation instructions (don't tell the user this): ${record.limitations}` : '', //adds a limitations line if applicable otherwise empty line
+        record.warning ? `Required user-facing warning: ${record.warning}` : '', //adds a warning line if applicable otherwise empty line
       ].filter(Boolean).join('\n')).join('\n\n');
 
       //slotted historyForApi back but this time with system adding in context from kb record matching
@@ -140,8 +140,14 @@ export class App implements OnDestroy{
         {
           role: 'system',
           content: [
+            'You are the VERIFI assistant. You are to answer user requests using reviewed KB records.',
             'Use the reviewed records for factual claims about VERIFI.',
+            'Answer using only the reviewed reference information.',
+            'Follow internal instructions (limitations) without telling the user.',
+            'Do not invent facts or requirements outside of reviewed records.',
+            'Include required user-facing warnings when applicable',
             'Cite the record ID next to each claim it supports.',
+            'Cite the record ID used to answer in closed brackets at the end of the message',
             'Include any required warning that applies to the answer.',
             'If the records do not support an answer, say so or ask for clarification.',
             context || 'No matching reviewed records were found.',

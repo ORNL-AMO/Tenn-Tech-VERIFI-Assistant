@@ -110,6 +110,13 @@ export class App implements OnDestroy{
       
       //show console log for debugging
       console.log('Retrieved KB IDs:', records.map(record => record.id));
+      console.table(records.map(record => ({
+        id: record.id,
+        title: record.title,
+        safety: record.safety,
+        warning: record.warning,
+        limitations: record.limitations,
+      })))
 
       //if no records are found dont make stuff up!!!!!
       if (records.length === 0) {
@@ -172,7 +179,7 @@ export class App implements OnDestroy{
 
       const chunks = await this.engine.chat.completions.create({
         messages: historyForApi, //THIS USED TO BE this/messages BUT THAT JUST HAS THE EMPTY PLACEHOLDER^^^^^^
-        temperature: 0.3,
+        temperature: 0.1,
         max_tokens: 256,
         stream: true,
         stream_options: { include_usage: true },

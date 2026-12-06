@@ -1,4 +1,4 @@
-import { Component, signal, inject } from '@angular/core';
+import { Component, signal, inject, OnDestroy } from '@angular/core';
 import { CreateMLCEngine, MLCEngine, ChatCompletionMessageParam, InitProgressReport } from "@mlc-ai/web-llm";
 
 //Angular materials style imports 
@@ -29,7 +29,7 @@ import { Kb, KbRecord } from './kb.service';
   templateUrl: './app.html',
   styleUrl: './app.css'
 })
-export class App { 
+export class App implements OnDestroy{ 
   //note that signal syntax has = signal and NOT : signal, the type that will be signaled should be encapsed in <>
   readonly userMessage = signal<string>('');
   readonly isLoading = signal<boolean>(true);
@@ -45,6 +45,14 @@ export class App {
 
   constructor(){
     void this.initEngine()
+  }
+
+  //release model upon component destruction -> part of my ingenious GPU testing
+  ngOnDestroy(): void {
+    if (this.engine) {
+      void this.engine.unload().catch(console.error);
+      this.engine = undefined;
+    }
   }
 
   //initEngine() function: Initializes engine and unlocks UI

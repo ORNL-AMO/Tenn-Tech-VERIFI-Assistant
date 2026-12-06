@@ -146,10 +146,12 @@ export class App implements OnDestroy{
             'Follow internal instructions (limitations) without telling the user.',
             'Do not invent facts or requirements outside of reviewed records.',
             'Include required user-facing warnings when applicable',
-            'Cite the record ID next to each claim it supports.',
-            'Cite the record ID used to answer in closed brackets at the end of the message',
+            'After each factual claim, cite its supporting record exactly like [KB-SETUP-02]. Use only IDs from the provided records.',
             'Include any required warning that applies to the answer.',
             'If the records do not support an answer, say so or ask for clarification.',
+            'Format steps and options as numbered lists, with each item on a new line.',
+            'Use a blank line between paragraphs.',
+            'Do not use Markdown bold markers (**).',
             context || 'No matching reviewed records were found.',
           ].join('\n\n'),
         },
@@ -218,7 +220,7 @@ export class App implements OnDestroy{
       for (const intent of record.intents){
 
         //if intent is found in a specific record, that record gets a +3 score (as i think intent should weigh more than kw)
-        if (lookup == this.fixText(intent)){
+        if (lookup === this.fixText(intent)){
           score += 3;
           break;
         }

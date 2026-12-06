@@ -35,6 +35,9 @@ export class App implements OnDestroy{
   readonly isLoading = signal<boolean>(true);
   readonly loadingMessage = signal<string>('Loading model into browser history...')
 
+  //im just going to add the KB records in manually as part of css/html
+  readonly retrievedRecords = signal<Record<number, string[]>>({});
+
   //First item in messages will be assistant's first greeting..
   readonly messages = signal<ChatCompletionMessageParam[]>([
     { role: 'assistant', content: 'Hello! I am ready. Type your request below and WebLLM will respond.' }
@@ -130,6 +133,12 @@ export class App implements OnDestroy{
               : msg
           )
         );
+
+        //keep track of the shown record from assistant message
+        this.retrievedRecords.update(references => ({
+          ...references,
+          [botMessageIndex]: records.map(record => record.id),
+        }));
 
         return;
       }

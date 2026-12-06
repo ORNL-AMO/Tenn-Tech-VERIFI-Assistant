@@ -18,6 +18,14 @@
           <div class="bubble">
             <span class="role">{{ msg.role }}</span>
             <span class="message-text">{{ msg.content }}</span>
+              @if (retrievedRecords()[$index]; as ids) {
+                @if (ids.length > 0) {
+                  <span class="references">
+                    Retrieved references: {{ ids.join(', ') }}
+                  </span>
+                }
+              }
+
           </div>
         </div>
       </div>

@@ -192,3 +192,17 @@
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+/* Assuming this works, this should maintain line breaks/paragraphs for displayed text */
+.message-text {
+  white-space: pre-wrap;
+}
+
+/* Format used KB records to be shown under assisant message when relevant */
+.references {
+  display: block;
+  margin-top: 0.75rem;
+  font-size: 0.75em;
+  color: #666;
+  line-height: 1.4;
+}

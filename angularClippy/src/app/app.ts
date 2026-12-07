@@ -35,6 +35,9 @@ export class App implements OnDestroy{
   readonly isLoading = signal<boolean>(true);
   readonly loadingMessage = signal<string>('Loading model into browser history...')
 
+  //im just going to add the KB records in manually as part of css/html
+  readonly retrievedRecords = signal<Record<number, string[]>>({});
+
   //First item in messages will be assistant's first greeting..
   readonly messages = signal<ChatCompletionMessageParam[]>([
     { role: 'assistant', content: 'Hello! I am ready. Type your request below and WebLLM will respond.' }
@@ -107,9 +110,22 @@ export class App implements OnDestroy{
       //find best matches for user prompt
       const records = (await this.findRecords(prompt))
         .filter(record => record.answer.trim())
+
+      //keep track of the shown record from assistant message
+      this.retrievedRecords.update(references => ({
+        ...references,
+        [botMessageIndex]: records.map(record => record.id),
+      }));
       
       //show console log for debugging
       console.log('Retrieved KB IDs:', records.map(record => record.id));
+      console.table(records.map(record => ({
+        id: record.id,
+        title: record.title,
+        safety: record.safety,
+        warning: record.warning,
+        limitations: record.limitations,
+      })))
 
       //if no records are found dont make stuff up!!!!!
       if (records.length === 0) {
@@ -130,7 +146,8 @@ export class App implements OnDestroy{
       //convert matching records into full blocks
       const context = records.map(record => [
         `[${record.id}] ${record.title}`, 
-        `Reference Information: ${record.answer}`,
+        `Reviwed Reference Information: ${record.answer}`,
+        `Safety guidance: ${record.safety}`,
         record.limitations ? `Internal limitation instructions (don't tell the user this): ${record.limitations}` : '', //adds a limitations line if applicable otherwise empty line
         record.warning ? `Required user-facing warning: ${record.warning}` : '', //adds a warning line if applicable otherwise empty line
       ].filter(Boolean).join('\n')).join('\n\n');
@@ -141,16 +158,28 @@ export class App implements OnDestroy{
           role: 'system',
           content: [
             'You are the VERIFI assistant. You are to answer user requests using reviewed KB records.',
+            'Follow each record’s limitations and safety guidance.',
             'Use the reviewed records for factual claims about VERIFI.',
             'Answer using only the reviewed reference information.',
             'Follow internal instructions (limitations) without telling the user.',
             'Do not invent facts or requirements outside of reviewed records.',
             'Include required user-facing warnings when applicable',
-            'Cite the record ID next to each claim it supports.',
-            'Cite the record ID used to answer in closed brackets at the end of the message',
+            'If several records are needed, combine only their relevant information.',
+            'Do not add requirements, procedures, diagnoses, or calculations absent from the records.',
+            'Never invent an undocumented VERIFI formula or calculated example.',
+            'Do not recommend deleting application storage as a troubleshooting fix.',
+            'End with a separate line: Source: [RECORD-ID], using only the supplied records that support the answer.',
             'Include any required warning that applies to the answer.',
             'If the records do not support an answer, say so or ask for clarification.',
-            context || 'No matching reviewed records were found.',
+            'Use short paragraphs and numbered steps when appropriate. Do not use ** markers.',
+            'Format steps and options as numbered lists, with each item on a new line.',
+            'Use a blank line between paragraphs.',
+            'When one reviewed record directly answers the question, reproduce its answer verbatim, preserving its wording, numbered lists, and line breaks.',
+            'If the record also includes unrelated information, use only the relevant portion.',
+            'If answering requires multiple records, combine their relevant information clearly without inventing facts.',
+            'Include any required user-facing warning.',
+            'Reviewed records: ',
+            context,
           ].join('\n\n'),
         },
         ...previousMessages,
@@ -159,7 +188,7 @@ export class App implements OnDestroy{
 
       const chunks = await this.engine.chat.completions.create({
         messages: historyForApi, //THIS USED TO BE this/messages BUT THAT JUST HAS THE EMPTY PLACEHOLDER^^^^^^
-        temperature: 1,
+        temperature: 0,
         max_tokens: 256,
         stream: true,
         stream_options: { include_usage: true },
@@ -174,7 +203,9 @@ export class App implements OnDestroy{
         );
 
       }
-
+      
+      console.log(JSON.stringify(reply));
+      console.log('Corpus answer:', JSON.stringify(records[0]?.answer));
       
     } catch (err) {
       console.error(err);
@@ -218,7 +249,7 @@ export class App implements OnDestroy{
       for (const intent of record.intents){
 
         //if intent is found in a specific record, that record gets a +3 score (as i think intent should weigh more than kw)
-        if (lookup == this.fixText(intent)){
+        if (lookup === this.fixText(intent)){
           score += 3;
           break;
         }
